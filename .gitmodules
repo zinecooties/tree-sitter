@@ -360,3 +360,6 @@
 [submodule "tree-sitter-ink"]
 	path = tree-sitter-ink
 	url = https://github.com/rhizoome/tree-sitter-ink2
+[submodule "tree-sitter-zitron"]
+	path = tree-sitter-zitron
+	url = https://github.com/mnemnion/tree-sitter-zitron.git
