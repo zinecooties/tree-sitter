@@ -455,3 +455,6 @@
 	path = tree-sitter-prolog
 	url = https://github.com/DataGrout/tree-sitter-grammars.git
 	shallow = true
+[submodule "tree-sitter-zitron"]
+	path = tree-sitter-zitron
+	url = https://github.com/mnemnion/tree-sitter-zitron.git

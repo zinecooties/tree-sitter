@@ -122,6 +122,7 @@
         "tree-sitter-yaml",
         "tree-sitter-zig",
         "tree-sitter-ziggy",
+        "tree-sitter-zitron",
         "treez",
     },
 }

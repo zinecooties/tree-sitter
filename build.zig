@@ -146,6 +146,7 @@ pub fn build(b: *std.Build) void {
         .{ "ziggy", "tree-sitter-ziggy" },
         .{ "ziggy", "tree-sitter-ziggy-schema" },
         .{ "zig", null },
+        .{ "zitron", null },
     };
     inline for (language_list) |list| {
         addParser(b, lib, list[0], list[1], opts);
