@@ -12,8 +12,9 @@
 	shallow = true
 [submodule "tree-sitter-zig"]
 	path = tree-sitter-zig
-	url = https://github.com/tree-sitter-grammars/tree-sitter-zig.git
+	url = https://github.com/mnemnion/tree-sitter-zig.git
 	shallow = true
+	branch = fragment-refactor
 [submodule "tree-sitter-typescript"]
 	path = tree-sitter-typescript
 	url = https://github.com/tree-sitter/tree-sitter-typescript.git

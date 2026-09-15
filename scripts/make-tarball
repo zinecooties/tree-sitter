@@ -1,20 +1,21 @@
-#!/bin/sh
-set -e
-set -x
+#!/bin/bash
+set -euo pipefail
 
-pwd
+repo_dir=$(cd -- "$(dirname -- "$0")/.." && pwd)
+output=${1:-"$repo_dir/source.tar.gz"}
+case "$output" in
+    /*) ;;
+    *) output="$PWD/$output" ;;
+esac
+package_tmp=$(mktemp -d)
+trap 'rm -rf "$package_tmp"' EXIT
+mkdir "$package_tmp/tree-sitter"
 
-touch source.tar.gz
-
-# delete all links to avoid unpacking errors on windows
-find . -type l -delete
-
-cd "$(dirname "$0")/../.."
-
-tar -cvz \
+# Package a copy: stripping symlinks must never modify the checkout.
+tar -C "$repo_dir" \
     --exclude-vcs \
-    --exclude-vcs-ignores \
     --exclude=source.tar.gz \
+    --exclude=source.tar.gz.sha256 \
     --exclude=.github \
     --exclude=docs \
     --exclude=bindings \
@@ -26,16 +27,17 @@ tar -cvz \
     --exclude=tools \
     --exclude=assets \
     --exclude=tags \
+    --exclude=.zig-cache \
     --exclude=zig-cache \
     --exclude=zig-out \
-    --exclude=tree-sitter/test \
-    --exclude=tree-sitter/cli \
-    --exclude=tree-sitter/highlight \
-    --exclude=tree-sitter-java/bindings \
-    --exclude=tree-sitter-java/script \
-    --exclude=tree-sitter-java/test \
-    --exclude=tree-sitter-rpmspec/queries/rpmspec \
-    --exclude=treez/build.zig \
-    --exclude=treez/build.zig.zon \
-    -f tree-sitter/source.tar.gz \
-    tree-sitter
+    --exclude=zig-pkg \
+    --exclude=./tree-sitter/cli \
+    --exclude=./tree-sitter/highlight \
+    --exclude=./tree-sitter-rpmspec/queries/rpmspec \
+    --exclude=./treez/build.zig \
+    --exclude=./treez/build.zig.zon \
+    -cf - . | tar -C "$package_tmp/tree-sitter" -xf -
+
+# Symlinks in grammar repositories cannot be unpacked on every platform.
+find "$package_tmp/tree-sitter" -type l -delete
+COPYFILE_DISABLE=1 tar -C "$package_tmp" -czf "$output" tree-sitter
