@@ -1,58 +1,73 @@
-name: Release tarball
-on:
- push:
-    branches:
-      - master
-      - zig-0.16
- workflow_dispatch:
+name: Grammar archive
 
-permissions: 
- contents: write
+on:
+  push:
+    branches: [cooties]
+    tags: ['*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
- release_tarball:
-    runs-on: ubuntu-latest
+  archive:
+    runs-on: ubuntu-24.04
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Clone repo
+      - name: Fetch pinned grammars
+        # Nested submodules are example/test projects excluded from the archive.
         run: |
-            git clone https://github.com/${{ github.repository }} .
-            pwd
-            git checkout ${{ github.sha }}
-            pwd
-            git submodule init
-            pwd
-            git submodule status | grep '^-' | cut -d " " -f2 | parallel git submodule update --recommend-shallow {}
+          git submodule init
+          git submodule status | awk '{print $2}' | xargs -P 8 -n 1 git submodule update --init --
 
-      - name: Changelog
-        uses: Bullrich/generate-release-changelog@master
-        id: changelog
+      - name: Check release tag
+        if: startsWith(github.ref, 'refs/tags/')
         env:
-          REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          test "$(git cat-file -t "refs/tags/$RELEASE_TAG")" = tag
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/cooties
+          git for-each-ref --format='%(contents)' "refs/tags/$RELEASE_TAG" > "$RUNNER_TEMP/release-notes.txt"
 
-      - name: Make tarball
-        run: bash ./scripts/make-tarball
-
-      - name: Create Release
-        id: create_release
-        uses: actions/create-release@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: mlugg/setup-zig@v2
         with:
-          tag_name: ${{ github.ref_name }}-${{ github.sha }}
-          release_name: Nightly
-          body: |
-            ${{ steps.changelog.outputs.changelog }}
-          draft: false
-          prerelease: true
+          version: 0.17.0-dev.2127+e90365cd5
 
-      - name: Upload Release Asset
-        id: upload-release-asset 
-        uses: actions/upload-release-asset@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Make and verify archive
+        run: |
+          bash scripts/make-tarball "$RUNNER_TEMP/source.tar.gz"
+          zig fetch "$RUNNER_TEMP/source.tar.gz"
+          cd "$RUNNER_TEMP"
+          sha256sum source.tar.gz > source.tar.gz.sha256
+
+      - uses: actions/upload-artifact@v4
         with:
-          upload_url: ${{ steps.create_release.outputs.upload_url }} 
-          asset_path: ./source.tar.gz
-          asset_name: source.tar.gz
-          asset_content_type: application/gzip
+          name: grammar-source
+          path: |
+            ${{ runner.temp }}/source.tar.gz
+            ${{ runner.temp }}/source.tar.gz.sha256
+            ${{ runner.temp }}/release-notes.txt
+          if-no-files-found: error
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: archive
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: grammar-source
+      - name: Publish tagged archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$RELEASE_TAG" --verify-tag --title "$RELEASE_TAG" \
+            --notes-file release-notes.txt source.tar.gz source.tar.gz.sha256

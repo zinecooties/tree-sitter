@@ -1,30 +1,39 @@
-#!/bin/sh
-set -e
-set -x
+#!/bin/bash
+set -euo pipefail
 
-cd "$(dirname "$0")/../.."
+repo_dir=$(cd -- "$(dirname -- "$0")/.." && pwd)
+output=${1:-"$repo_dir/source.tar.gz"}
+case "$output" in
+    /*) ;;
+    *) output="$PWD/$output" ;;
+esac
+package_tmp=$(mktemp -d)
+trap 'rm -rf "$package_tmp"' EXIT
+mkdir "$package_tmp/tree-sitter"
 
-list=tree-sitter/source.files
-
+# Stage only build inputs and licenses. Never strip links from the checkout.
+cd "$repo_dir"
+export COPYFILE_DISABLE=1
 {
+    echo LICENSE
+    echo build.zig
+    echo build.zig.zon
+    echo treez/LICENSE
+    echo treez/treez.zig
     echo tree-sitter/LICENSE
-    echo tree-sitter/build.zig
-    echo tree-sitter/build.zig.zon
-    echo tree-sitter/treez/LICENSE
-    echo tree-sitter/treez/treez.zig
-    echo tree-sitter/tree-sitter/LICENSE
-    echo tree-sitter/tree-sitter/lib/LICENSE
-    find tree-sitter/tree-sitter/lib/include tree-sitter/tree-sitter/lib/src -type f
-    find tree-sitter \
-        \( -path tree-sitter/tree-sitter -o -name .git -o -name .zig-cache -o -name zig-out \
-           -o -name test -o -name bindings -o -name examples -o -name node_modules \) -prune -o \
+    echo tree-sitter/lib/LICENSE
+    find tree-sitter/lib/include tree-sitter/lib/src -type f
+    find nvim-treesitter queries tree-sitter-* \
+        \( -name .git -o -name .zig-cache -o -name zig-out -o -name zig-pkg \
+           -o -name test -o -name bindings -o -name examples -o -name node_modules \
+           -o -path tree-sitter-rpmspec/queries/rpmspec \) -prune -o \
         -type f \( \
             \( -path '*/src/*' \( -name '*.c' -o -name '*.cc' -o -name '*.h' \) \) -o \
             \( -path '*/common/*' -name '*.h' \) -o \
             -name '*.scm' -o \
             -iname 'licen[cs]e*' -o -name 'COPYING*' -o -name '*.license' \
         \) -print
-} | grep -v '^tree-sitter/tree-sitter-rpmspec/queries/rpmspec/' | sort -u > "$list"
+} | LC_ALL=C sort -u > "$package_tmp/source.files"
 
-tar -czf tree-sitter/source.tar.gz -T "$list"
-rm "$list"
+tar -cf - -T "$package_tmp/source.files" | tar -C "$package_tmp/tree-sitter" -xf -
+tar -C "$package_tmp" -czf "$output" tree-sitter
