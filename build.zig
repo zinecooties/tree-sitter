@@ -214,6 +214,7 @@ fn addParser(b: *std.Build, lib: *std.Build.Step.Compile, comptime lang: []const
 }
 
 fn exists(b: *std.Build, path: []const u8) bool {
+    b.dependOnDirectoryContents(b.path(std.fs.path.dirname(path) orelse "."));
     b.root.access(b.graph.io, path, .{ .read = true }) catch return false;
     return true;
 }
