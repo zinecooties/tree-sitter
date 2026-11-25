@@ -1,6 +1,6 @@
 .{
     .name = .tree_sitter,
-    .version = "0.26.7",
+    .version = "0.26.8",
     .fingerprint = 0x841224b4c8e142cf,
     .minimum_zig_version = "0.17.1",
 
