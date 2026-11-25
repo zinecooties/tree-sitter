@@ -39,7 +39,7 @@ jobs:
 
       - uses: mlugg/setup-zig@v2
         with:
-          version: 0.17.0-dev.2127+e90365cd5
+          version: 0.17.1
 
       - name: Make and verify archive
         run: |
@@ -73,5 +73,9 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          gh release create "$RELEASE_TAG" --verify-tag --title "$RELEASE_TAG" \
-            --notes-file release-notes.txt source.tar.gz source.tar.gz.sha256
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" source.tar.gz source.tar.gz.sha256 --clobber
+          else
+            gh release create "$RELEASE_TAG" --verify-tag --title "Zig 0.17 compatibility" \
+              --notes-file release-notes.txt source.tar.gz source.tar.gz.sha256
+          fi
